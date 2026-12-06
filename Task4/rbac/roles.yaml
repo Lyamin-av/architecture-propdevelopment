@@ -1,0 +1,97 @@
+# =============================================================================
+# roles.yaml — роли RBAC для задания 4 (PropDevelopment)
+# Соответствует таблице roles-table.md:
+#   developer       (Role, namespace dev)   — CRUD над рабочими нагрузками
+#   iss-secrets     (Role, namespace prod)  — управление secrets (привилегированная)
+#   cluster-config  (ClusterRole)           — полная настройка кластера
+#   cluster-view    (ClusterRole)           — только просмотр, без secrets
+# =============================================================================
+
+# Namespaces, в которых действуют Role (создаются идемпотентно через apply)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: prod
+---
+# developer — разработчики сервисов: CRUD над прикладными ресурсами в dev.
+# Доступа к secrets и RBAC нет (принцип минимальных привилегий).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: developer
+  namespace: dev
+rules:
+  - apiGroups: ["", "apps", "networking.k8s.io"]
+    resources:
+      - pods
+      - pods/log
+      - deployments
+      - services
+      - configmaps
+      - ingresses
+      - events
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+# iss-secrets — специалисты по ИБ: полные операции над secrets в prod.
+# Доступ к секретам ограничен namespace prod, а не всем кластером.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iss-secrets
+  namespace: prod
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+---
+# cluster-config — инженеры и DevOps: полная настройка кластера.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-config
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["*"]
+---
+# cluster-view — аналитики и аудиторы: только просмотр прикладных ресурсов.
+# Secrets НЕ включены в список ресурсов — неявного доступа к ним нет.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-view
+rules:
+  - apiGroups: [""]
+    resources:
+      - pods
+      - pods/log
+      - services
+      - configmaps
+      - events
+      - namespaces
+      - nodes
+      - persistentvolumes
+      - persistentvolumeclaims
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources:
+      - deployments
+      - statefulsets
+      - daemonsets
+      - replicasets
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources:
+      - jobs
+      - cronjobs
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources:
+      - ingresses
+      - networkpolicies
+    verbs: ["get", "list", "watch"]
